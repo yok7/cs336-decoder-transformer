@@ -21,12 +21,12 @@ def main() -> None:
     parser.add_argument("--n_heads", type=int, default=4)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--no_rope", action="store_true")
-    parser.add_argument("--no_residual", action="store_true")
+    parser.add_argument("--attn_res_lite", action="store_true", help="启用跨 Transformer block 的 Attention Residuals 简化实现")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     kwargs = vars(args)
     kwargs["use_rope"] = not kwargs.pop("no_rope")
-    kwargs["use_residual"] = not kwargs.pop("no_residual")
+    kwargs["use_attn_res"] = kwargs.pop("attn_res_lite")
     train(**kwargs)
 
 

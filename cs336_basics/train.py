@@ -22,6 +22,7 @@ class TrainingMetrics:
     elapsed_seconds: float
     parameter_count: int
     device: str
+    loss_history: list[dict[str, float | int]]
 
 
 @torch.no_grad()
@@ -66,7 +67,7 @@ def train(
     lr: float = 3e-4,
     device: str | None = None,
     use_rope: bool = True,
-    use_residual: bool = True,
+    use_attn_res: bool = False,
     seed: int = 42,
     eval_batches: int = 8,
     val_fraction: float = 0.05,
@@ -94,7 +95,7 @@ def train(
         n_layers=n_layers,
         n_heads=n_heads,
         use_rope=use_rope,
-        use_residual=use_residual,
+        use_attn_res=use_attn_res,
     )
     model = DecoderOnlyTransformer(config).to(device)
     optimizer = configure_optimizer(model, lr=lr, weight_decay=0.1)
@@ -102,6 +103,7 @@ def train(
     model.train()
     start_time = time.time()
     final_train_loss = float("nan")
+    loss_history: list[dict[str, float | int]] = []
     for step in range(max_steps):
         step_lr = cosine_lr(step, max_steps=max_steps, warmup_steps=max(10, max_steps // 20), max_lr=lr, min_lr=lr / 10)
         set_lr(optimizer, step_lr)
@@ -119,6 +121,7 @@ def train(
         if step % 20 == 0 or step == max_steps - 1:
             elapsed = time.time() - start_time
             print(f"step={step:04d} loss={loss.item():.4f} lr={step_lr:.2e} elapsed={elapsed:.1f}s")
+            loss_history.append({"step": step, "loss": loss.item()})
 
     elapsed_seconds = time.time() - start_time
     val_loss = evaluate(model, val_dataset, batch_size=batch_size, device=device, num_batches=eval_batches)
@@ -128,6 +131,7 @@ def train(
         elapsed_seconds=elapsed_seconds,
         parameter_count=count_parameters(model),
         device=str(device),
+        loss_history=loss_history,
     )
     print(f"validation_loss={metrics.val_loss:.4f} params={metrics.parameter_count:,}")
     save_checkpoint(out_ckpt, model, optimizer=optimizer, step=max_steps)

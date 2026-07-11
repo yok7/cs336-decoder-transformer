@@ -1,4 +1,4 @@
-"""Run reproducible architecture and KV-cache ablations on a small corpus."""
+"""Run reproducible RoPE, AttnRes-lite and KV-cache experiments."""
 
 from __future__ import annotations
 
@@ -68,20 +68,20 @@ def benchmark_generation(
 
 def markdown_report(results: dict) -> str:
     lines = [
-        "# Decoder-only Transformer 消融实验",
+        "# Decoder-only Transformer 实验结果",
         "",
         "> 语料：CS336 Assignment 1 的 TinyStories 5M sample；固定随机种子下的对比实验。",
         "",
-        "## 结构消融",
+        "## 架构对比",
         "",
-        "![RoPE 与残差连接消融](figures/architecture_ablation.png)",
+        "![RoPE 与 AttnRes-lite 架构对比](figures/architecture_ablation.png)",
         "",
-        "| 配置 | RoPE | 残差连接 | 参数量 | 最终训练 loss | 验证 loss | 训练耗时 (s) |",
+        "| 配置 | RoPE | AttnRes-lite | 参数量 | 最终训练 loss | 验证 loss | 训练耗时 (s) |",
         "| --- | :---: | :---: | ---: | ---: | ---: | ---: |",
     ]
     for row in results["architecture_ablation"]:
         lines.append(
-            f"| {row['name']} | {'开' if row['use_rope'] else '关'} | {'开' if row['use_residual'] else '关'} | "
+            f"| {row['name']} | {'开' if row['use_rope'] else '关'} | {'开' if row['use_attn_res'] else '关'} | "
             f"{row['parameter_count']:,} | {row['final_train_loss']:.4f} | {row['val_loss']:.4f} | {row['elapsed_seconds']:.2f} |"
         )
     cache = results["kv_cache"]
@@ -89,7 +89,11 @@ def markdown_report(results: dict) -> str:
     speedup = no_cache["elapsed_seconds"] / with_cache["elapsed_seconds"]
     lines += [
         "",
-        "## KV cache 推理消融（基线模型，greedy decoding）",
+        "## AttnRes-lite 训练曲线",
+        "",
+        "![baseline 与 AttnRes-lite 的训练 loss](figures/attn_res_loss_curve.png)",
+        "",
+        "## KV cache 推理基准（基线模型，greedy decoding）",
         "",
         "![KV Cache 推理吞吐对比](figures/kv_cache_benchmark.png)",
         "",
@@ -112,7 +116,7 @@ def markdown_report(results: dict) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run RoPE/residual/KV-cache ablations and write Markdown/JSON tables.")
+    parser = argparse.ArgumentParser(description="Run RoPE/AttnRes-lite/KV-cache experiments and write Markdown/JSON tables.")
     parser.add_argument("--text_file", type=str, required=True, help="UTF-8 corpus, e.g. TinyStories sample")
     parser.add_argument("--steps", type=int, default=80)
     parser.add_argument("--batch_size", type=int, default=8)
@@ -141,13 +145,13 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     variants = [
-        ("baseline", True, True),
-        ("without_rope", False, True),
-        ("without_residual", True, False),
+        ("baseline", True, False),
+        ("without_rope", False, False),
+        ("attn_res_lite", True, True),
     ]
     rows, baseline_model = [], None
-    for name, use_rope, use_residual in variants:
-        print(f"\n=== {name}: rope={use_rope}, residual={use_residual} ===")
+    for name, use_rope, use_attn_res in variants:
+        print(f"\n=== {name}: rope={use_rope}, attn_res_lite={use_attn_res} ===")
         model, metrics = train(
             text_file=args.text_file,
             out_ckpt=f"checkpoints/{name}_ablation.pt",
@@ -159,12 +163,12 @@ def main() -> None:
             n_layers=args.n_layers,
             n_heads=args.n_heads,
             use_rope=use_rope,
-            use_residual=use_residual,
+            use_attn_res=use_attn_res,
             seed=args.seed,
             device=device,
             return_metrics=True,
         )
-        rows.append({"name": name, "use_rope": use_rope, "use_residual": use_residual, **asdict(metrics)})
+        rows.append({"name": name, "use_rope": use_rope, "use_attn_res": use_attn_res, **asdict(metrics)})
         if name == "baseline":
             baseline_model = model
 

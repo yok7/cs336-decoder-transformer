@@ -20,13 +20,23 @@ def render_experiment_figures(results: dict, output_dir: str | Path) -> None:
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # 图 1：同一训练设置下，比较 RoPE 和残差连接的验证 loss。
+    # 图 1：同一训练设置下，比较 RoPE 与 AttnRes-lite 的验证 loss。
     architecture = results["architecture_ablation"]
-    labels = ["Baseline", "w/o RoPE", "w/o Residual"]
+    display_names = {
+        "baseline": "Baseline",
+        "without_rope": "w/o RoPE",
+        "attn_res_lite": "AttnRes-lite",
+    }
+    colors = {
+        "baseline": "#2563eb",
+        "without_rope": "#f59e0b",
+        "attn_res_lite": "#16a34a",
+    }
+    labels = [display_names[row["name"]] for row in architecture]
     losses = [row["val_loss"] for row in architecture]
     fig, ax = plt.subplots(figsize=(7.2, 4.6))
-    bars = ax.bar(labels, losses, color=["#2563eb", "#f59e0b", "#dc2626"], width=0.62)
-    ax.set_title("Architecture Ablation (Validation Loss)", fontsize=14, weight="bold")
+    bars = ax.bar(labels, losses, color=[colors[row["name"]] for row in architecture], width=0.62)
+    ax.set_title("Architecture Comparison (Validation Loss)", fontsize=14, weight="bold")
     ax.set_ylabel("Validation cross-entropy loss")
     ax.set_ylim(0, max(losses) * 1.18)
     ax.grid(axis="y", linestyle="--", alpha=0.35)
@@ -35,6 +45,24 @@ def render_experiment_figures(results: dict, output_dir: str | Path) -> None:
         ax.text(bar.get_x() + bar.get_width() / 2, loss + 0.04, f"{loss:.4f}", ha="center", va="bottom", fontsize=11)
     fig.tight_layout()
     _save_figure(fig, output_dir / "architecture_ablation")
+    plt.close(fig)
+
+    # 图 2：比较 baseline 与 AttnRes-lite 的训练 loss 轨迹。
+    curves = {row["name"]: row["loss_history"] for row in architecture}
+    fig, ax = plt.subplots(figsize=(7.2, 4.6))
+    for name, label, color in [
+        ("baseline", "Baseline", "#2563eb"),
+        ("attn_res_lite", "AttnRes-lite", "#16a34a"),
+    ]:
+        points = curves[name]
+        ax.plot([point["step"] for point in points], [point["loss"] for point in points], label=label, color=color, linewidth=2.2)
+    ax.set_title("Training Loss: Baseline vs AttnRes-lite", fontsize=14, weight="bold")
+    ax.set_xlabel("Training step")
+    ax.set_ylabel("Next-token cross-entropy loss")
+    ax.grid(linestyle="--", alpha=0.35)
+    ax.legend(frameon=False)
+    fig.tight_layout()
+    _save_figure(fig, output_dir / "attn_res_loss_curve")
     plt.close(fig)
 
     # 图 2：同一模型、prompt 与生成长度下，比较 cache 开关的生成吞吐。

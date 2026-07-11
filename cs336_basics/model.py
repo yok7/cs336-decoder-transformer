@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 
+from .attn_res import AttnResLite
 from .attention import CausalSelfAttention
 from .kv_cache import LayerKVCache
 from .layers import RMSNorm, SwiGLU
@@ -19,7 +20,7 @@ class TransformerConfig:
     dim: int = 256
     dropout: float = 0.1
     use_rope: bool = True
-    use_residual: bool = True
+    use_attn_res: bool = False
 
 
 class DecoderBlock(nn.Module):
@@ -27,7 +28,6 @@ class DecoderBlock(nn.Module):
 
     def __init__(self, config: TransformerConfig):
         super().__init__()
-        self.use_residual = config.use_residual
         self.attn_norm = RMSNorm(config.dim)
         self.attn = CausalSelfAttention(
             dim=config.dim,
@@ -45,11 +45,11 @@ class DecoderBlock(nn.Module):
         kv_cache: LayerKVCache | None = None,
         start_pos: int = 0,
     ) -> torch.Tensor:
-        # 残差连接：x + 子层输出，是深层 Transformer 能稳定训练的关键。
+        # block 内部仍使用标准残差连接；AttnRes-lite 改造的是 block 之间的表示路由。
         attn_out = self.attn(self.attn_norm(x), kv_cache=kv_cache, start_pos=start_pos)
-        x = x + attn_out if self.use_residual else attn_out
+        x = x + attn_out
         ffn_out = self.ffn(self.ffn_norm(x))
-        x = x + ffn_out if self.use_residual else ffn_out
+        x = x + ffn_out
         return x
 
 
@@ -65,6 +65,9 @@ class DecoderOnlyTransformer(nn.Module):
         self.token_embedding = nn.Embedding(config.vocab_size, config.dim)
         self.dropout = nn.Dropout(config.dropout)
         self.blocks = nn.ModuleList([DecoderBlock(config) for _ in range(config.n_layers)])
+        self.attn_res_mixers = nn.ModuleList(
+            [AttnResLite(config.dim) for _ in range(max(0, config.n_layers - 1))] if config.use_attn_res else []
+        )
         self.final_norm = RMSNorm(config.dim)
         self.lm_head = nn.Linear(config.dim, config.vocab_size, bias=False)
 
@@ -97,8 +100,13 @@ class DecoderOnlyTransformer(nn.Module):
         if kv_caches is None:
             kv_caches = [None] * len(self.blocks)  # type: ignore[list-item]
 
-        for block, cache in zip(self.blocks, kv_caches):
+        # history 保存 token embedding 与此前 block 输出，供 AttnRes-lite 沿深度做选择。
+        history = [x]
+        for layer_index, (block, cache) in enumerate(zip(self.blocks, kv_caches)):
+            if self.config.use_attn_res and layer_index > 0:
+                x = self.attn_res_mixers[layer_index - 1](history)
             x = block(x, kv_cache=cache, start_pos=start_pos)
+            history.append(x)
 
         x = self.final_norm(x)
         logits = self.lm_head(x)
