@@ -1,0 +1,8 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.pyc
+checkpoints/*.pt
+data/
+results/figures/experiment_summary*
+results/figures/*.svg

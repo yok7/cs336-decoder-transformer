@@ -1,0 +1,15 @@
+[project]
+name = "cs336-decoder-transformer"
+version = "0.1.0"
+description = "CS336-style decoder-only Transformer implemented manually with PyTorch modules and tensor ops."
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.0",
+    "pytest>=8.0",
+    "tqdm>=4.66",
+    "matplotlib>=3.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

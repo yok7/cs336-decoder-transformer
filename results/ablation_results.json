@@ -1,0 +1,63 @@
+{
+  "config": {
+    "text_file": "tinystories_sample_5M.txt",
+    "steps": 600,
+    "batch_size": 8,
+    "seq_len": 64,
+    "dim": 64,
+    "n_layers": 2,
+    "n_heads": 4,
+    "seed": 42,
+    "max_new_tokens": 256,
+    "model_max_seq_len": 272,
+    "output_dir": "results",
+    "device": "cpu",
+    "torch_version": "2.2.0"
+  },
+  "architecture_ablation": [
+    {
+      "name": "baseline",
+      "use_rope": true,
+      "use_residual": true,
+      "final_train_loss": 2.4190940856933594,
+      "val_loss": 2.4262110590934753,
+      "elapsed_seconds": 18.71965789794922,
+      "parameter_count": 147968,
+      "device": "cpu"
+    },
+    {
+      "name": "without_rope",
+      "use_rope": false,
+      "use_residual": true,
+      "final_train_loss": 2.4932937622070312,
+      "val_loss": 2.5282078981399536,
+      "elapsed_seconds": 11.496446132659912,
+      "parameter_count": 147968,
+      "device": "cpu"
+    },
+    {
+      "name": "without_residual",
+      "use_rope": true,
+      "use_residual": false,
+      "final_train_loss": 3.023587226867676,
+      "val_loss": 3.1419544219970703,
+      "elapsed_seconds": 13.083730459213257,
+      "parameter_count": 147968,
+      "device": "cpu"
+    }
+  ],
+  "kv_cache": {
+    "prefill_max_logit_diff": 0.0,
+    "max_new_tokens": 256,
+    "without_cache": {
+      "elapsed_seconds": 1.0520565999977407,
+      "tokens_per_second": 243.33291573908645,
+      "output_tokens": 272
+    },
+    "with_cache": {
+      "elapsed_seconds": 0.3925134999954025,
+      "tokens_per_second": 652.2068667778268,
+      "output_tokens": 272
+    }
+  }
+}
