@@ -4,5 +4,6 @@ __pycache__/
 *.pyc
 checkpoints/*.pt
 data/
+docs/
 results/figures/experiment_summary*
 results/figures/*.svg
