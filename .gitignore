@@ -7,3 +7,7 @@ data/
 docs/
 results/figures/experiment_summary*
 results/figures/*.svg
+figures/assets/formulas/*.aux
+figures/assets/formulas/*.log
+figures/assets/formulas/*.pdf
+figures/assets/formulas/*_preview.png
